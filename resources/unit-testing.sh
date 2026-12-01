@@ -5,31 +5,35 @@
 # Right now it is used to execute the unit tests in libcommon
 # However, it can be extended and used for any pre-build-time task (fuzzing, other tests, etc).
 
-set -e
-set -o pipefail
+#!/usr/bin/env bash
+set -euo pipefail
 
-REPO_DIR="$(cd "$1" >/dev/null 2>&1 && pwd)"
+if [[ $# -ne 1 ]]; then
+    echo "usage: $0 <repo-dir>" >&2
+    exit 1
+fi
 
-# Piggyback on the compiler's static analysis;
-# Build every subproject with enabled aggressive warnings;
-# Check if the compiler catches any errors
-dirs=(common control converter daemon scd)
-for d in ${dirs[*]}; do
-    cd "${REPO_DIR}/common"
-    make clean
+REPO_DIR="$(realpath -e "$1")"
+[[ -d $REPO_DIR ]] || { echo "not a directory: $1" >&2; exit 1; }
+SUBPROJECTS=(common control converter daemon scd)
 
-    cd "${REPO_DIR}/${d}"
-    make clean
-    AGGRESSIVE_WARNINGS=y make
-    make clean
+clean() {
+    for proj in "$@"; do
+        make -C "${REPO_DIR}/${proj}" clean
+    done
+}
+
+# Use the compiler as a static analyzer: build every subproject with
+# aggressive warnings enabled and fail on any diagnostic.
+for proj in "${SUBPROJECTS[@]}"; do
+    clean common "$proj"    # libcommon gets rebuilt with each subproject
+    AGGRESSIVE_WARNINGS=y make -C "${REPO_DIR}/${proj}"
+    clean "$proj"
 done
 
-# Execute the unit tests for libcommon without sanitizers
-# TODO: Execute the unit tests for libcommon with enabled sanitizers
+# Run the libcommon unit tests without sanitizers.
+# TODO: also run them with sanitizers enabled
 # TODO: write more libcommon tests
-cd "${REPO_DIR}/common"
-make clean
-SANITIZERS=n make test
-make clean
-
-#TODO: execute here other tests or other pre-yocto jobs
+clean common
+SANITIZERS=n make -C "${REPO_DIR}/common" test
+clean common
