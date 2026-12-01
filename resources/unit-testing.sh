@@ -38,15 +38,15 @@ build_each env AGGRESSIVE_WARNINGS=y make
 
 # Clang static analyzer, LSB hosted mode
 make -C "$REPO_DIR" clean
-scan-build --status-bugs make -C "$REPO_DIR" -f Makefile_lsb SYSTEMD=y
+scan-build --status-bugs make -C "$REPO_DIR" -j"$(nproc)" -f Makefile_lsb SYSTEMD=y
 make -C "$REPO_DIR" clean
 
 # Clang static analyzer, GyroidOS Yocto build
-build_each scan-build --status-bugs make A_B_UPDATE=y SCHSM=y BNSE=y
+build_each scan-build --status-bugs make -j"$(nproc)" A_B_UPDATE=y SCHSM=y BNSE=y
 
 # Run the libcommon unit tests without sanitizers.
 # TODO: also run them with sanitizers enabled
 # TODO: write more libcommon tests
 clean common
-SANITIZERS=n make -C "${REPO_DIR}/common" test
+SANITIZERS=n make -C "${REPO_DIR}/common" -j"$(nproc)" test
 clean common
